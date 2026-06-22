@@ -1,0 +1,12 @@
+beautifulsoup4
+chromadb
+langchain
+langchain-chroma
+langchain-cohere
+langchain-openai
+langchain-text-splitters
+langchainhub
+langgraph
+python-dotenv
+tavily-python
+tiktoken

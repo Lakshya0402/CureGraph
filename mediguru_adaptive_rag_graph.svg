@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="720" viewBox="0 0 1400 720" role="img" aria-labelledby="title desc">
+  <title id="title">MediGuru Adaptive RAG LangGraph Workflow</title>
+  <desc id="desc">A node and edge diagram showing the MediGuru adaptive RAG flow from user question to final answer, including retrieval, grading, query transformation, generation, hallucination grading, answer grading, and safety response.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#16a34a"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.14"/>
+    </filter>
+    <style>
+      .bg { fill: #f8fafc; }
+      .band { fill: #e0f2fe; opacity: 0.55; }
+      .node { fill: #ffffff; stroke: #0284c7; stroke-width: 2.5; filter: url(#shadow); }
+      .safety { fill: #fff7ed; stroke: #ea580c; stroke-width: 2.5; filter: url(#shadow); }
+      .decision { fill: #fef2f2; stroke: #ef4444; stroke-width: 2.5; filter: url(#shadow); }
+      .final { fill: #ecfdf5; stroke: #16a34a; stroke-width: 2.5; filter: url(#shadow); }
+      .text { font-family: Inter, Segoe UI, Arial, sans-serif; fill: #0f172a; font-size: 18px; font-weight: 700; text-anchor: middle; }
+      .sub { font-family: Inter, Segoe UI, Arial, sans-serif; fill: #475569; font-size: 13px; font-weight: 500; text-anchor: middle; }
+      .label { font-family: Inter, Segoe UI, Arial, sans-serif; fill: #334155; font-size: 13px; font-weight: 700; text-anchor: middle; }
+      .yes { fill: #15803d; }
+      .no { fill: #b91c1c; }
+      .edge { fill: none; stroke: #475569; stroke-width: 2.4; marker-end: url(#arrow); }
+      .edge-red { fill: none; stroke: #dc2626; stroke-width: 2.4; marker-end: url(#arrow-red); }
+      .edge-green { fill: none; stroke: #16a34a; stroke-width: 2.4; marker-end: url(#arrow-green); }
+      .dash { stroke-dasharray: 8 8; }
+      .title { font-family: Inter, Segoe UI, Arial, sans-serif; fill: #0f172a; font-size: 34px; font-weight: 800; }
+      .subtitle { font-family: Inter, Segoe UI, Arial, sans-serif; fill: #475569; font-size: 16px; font-weight: 500; }
+      .pill { fill: #e2e8f0; }
+      .pillText { font-family: Inter, Segoe UI, Arial, sans-serif; fill: #334155; font-size: 13px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1400" height="720"/>
+  <rect class="band" x="44" y="112" width="1312" height="500" rx="18"/>
+
+  <text class="title" x="70" y="58">MediGuru Adaptive RAG Graph</text>
+  <text class="subtitle" x="70" y="86">LangGraph workflow with medical safety, retrieval correction, grounded generation, and final answer grading</text>
+
+  <rect class="pill" x="1115" y="42" width="210" height="32" rx="16"/>
+  <text class="pillText" x="1220" y="63" text-anchor="middle">Medical RAG Pipeline</text>
+
+  <!-- Nodes -->
+  <rect class="safety" x="70" y="255" width="150" height="92" rx="14"/>
+  <text class="text" x="145" y="292">Safety</text>
+  <text class="text" x="145" y="316">Classifier</text>
+  <text class="sub" x="145" y="336">emergency / safe?</text>
+
+  <rect class="node" x="275" y="255" width="145" height="92" rx="14"/>
+  <text class="text" x="347.5" y="296">Retrieve</text>
+  <text class="sub" x="347.5" y="321">medical documents</text>
+
+  <rect class="node" x="475" y="255" width="155" height="92" rx="14"/>
+  <text class="text" x="552.5" y="292">Grade</text>
+  <text class="text" x="552.5" y="316">Documents</text>
+  <text class="sub" x="552.5" y="336">relevance check</text>
+
+  <polygon class="decision" points="735,246 805,301 735,356 665,301"/>
+  <text class="text" x="735" y="294">Any Docs</text>
+  <text class="text" x="735" y="318">Relevant?</text>
+
+  <rect class="node" x="880" y="255" width="150" height="92" rx="14"/>
+  <text class="text" x="955" y="296">Generate</text>
+  <text class="sub" x="955" y="321">answer with citations</text>
+
+  <polygon class="decision" points="1135,246 1215,301 1135,356 1055,301"/>
+  <text class="text" x="1135" y="287">Supported</text>
+  <text class="text" x="1135" y="311">By Docs?</text>
+  <text class="sub" x="1135" y="333">hallucination grade</text>
+
+  <rect class="node" x="1015" y="455" width="175" height="92" rx="14"/>
+  <text class="text" x="1102.5" y="492">Prepare Final</text>
+  <text class="text" x="1102.5" y="516">Grade</text>
+  <text class="sub" x="1102.5" y="536">normalize answer</text>
+
+  <polygon class="decision" points="1280,446 1360,501 1280,556 1200,501"/>
+  <text class="text" x="1280" y="487">Answers</text>
+  <text class="text" x="1280" y="511">Question?</text>
+  <text class="sub" x="1280" y="533">usefulness grade</text>
+
+  <rect class="node" x="595" y="455" width="170" height="92" rx="14"/>
+  <text class="text" x="680" y="492">Transform</text>
+  <text class="text" x="680" y="516">Query</text>
+  <text class="sub" x="680" y="536">rewrite and retry</text>
+
+  <rect class="final" x="1195" y="140" width="150" height="74" rx="14"/>
+  <text class="text" x="1270" y="172">Final</text>
+  <text class="text" x="1270" y="196">Answer</text>
+
+  <rect class="safety" x="70" y="455" width="190" height="92" rx="14"/>
+  <text class="text" x="165" y="492">Safety</text>
+  <text class="text" x="165" y="516">Response</text>
+  <text class="sub" x="165" y="536">doctor / urgent care</text>
+
+  <!-- Main edges -->
+  <path class="edge" d="M20 301 H70"/>
+  <text class="label" x="41" y="286">{question}</text>
+
+  <path class="edge-green" d="M220 301 H275"/>
+  <text class="label yes" x="247" y="286">safe</text>
+
+  <path class="edge" d="M420 301 H475"/>
+  <text class="label" x="447" y="286">{question, documents}</text>
+
+  <path class="edge" d="M630 301 H665"/>
+  <path class="edge-green" d="M805 301 H880"/>
+  <text class="label yes" x="840" y="286">Yes</text>
+
+  <path class="edge" d="M1030 301 H1055"/>
+  <text class="label" x="1041" y="286">{question, documents, answer}</text>
+
+  <path class="edge-green" d="M1188 343 C1196 398 1136 413 1104 455"/>
+  <text class="label yes" x="1210" y="389">Yes</text>
+
+  <path class="edge" d="M1190 501 H1200"/>
+
+  <path class="edge-green" d="M1280 446 V214"/>
+  <text class="label yes" x="1302" y="333">Yes</text>
+
+  <!-- Retry edges -->
+  <path class="edge-red" d="M735 356 V430 C735 448 716 455 698 455"/>
+  <text class="label no" x="758" y="409">No</text>
+
+  <path class="edge-red" d="M680 455 V390 C680 373 655 372 632 372 H350 C315 372 300 352 300 347"/>
+  <text class="label no" x="500" y="391">rewritten question</text>
+
+  <path class="edge-red" d="M1080 342 C1004 390 954 390 954 347"/>
+  <text class="label no" x="1022" y="384">No, regenerate</text>
+
+  <path class="edge-red" d="M1280 556 V600 H680 V547"/>
+  <text class="label no" x="1000" y="587">No, improve query and retrieve again</text>
+
+  <path class="edge-red" d="M145 347 V455"/>
+  <text class="label no" x="181" y="407">unsafe</text>
+
+  <!-- End edges -->
+  <path class="edge-green" d="M1270 140 V112 H1358"/>
+  <text class="label yes" x="1325" y="102">END</text>
+
+  <path class="edge-green" d="M260 501 H312"/>
+  <text class="label yes" x="286" y="486">END</text>
+
+  <!-- Legend -->
+  <rect x="70" y="640" width="1260" height="46" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+  <circle cx="100" cy="663" r="9" fill="#ffffff" stroke="#0284c7" stroke-width="2.5"/>
+  <text class="subtitle" x="118" y="668">Processing node</text>
+  <rect x="265" y="654" width="24" height="18" rx="4" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text class="subtitle" x="302" y="668">Medical safety node</text>
+  <polygon points="500,653 515,663 500,673 485,663" fill="#fef2f2" stroke="#ef4444" stroke-width="2"/>
+  <text class="subtitle" x="532" y="668">Conditional edge decision</text>
+  <line x1="760" y1="663" x2="810" y2="663" stroke="#16a34a" stroke-width="3" marker-end="url(#arrow-green)"/>
+  <text class="subtitle" x="826" y="668">Yes / success path</text>
+  <line x1="1025" y1="663" x2="1075" y2="663" stroke="#dc2626" stroke-width="3" marker-end="url(#arrow-red)"/>
+  <text class="subtitle" x="1091" y="668">No / retry or safety path</text>
+</svg>
