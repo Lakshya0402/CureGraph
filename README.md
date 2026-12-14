@@ -1,91 +1,122 @@
-# CureGraph — Adaptive Medical RAG Backend
+# CureGraph
 
-Production FastAPI + LangGraph Adaptive Medical RAG backend built on LangChain, ChromaDB, Cohere (`command-r-plus-08-2024` & `embed-english-v3.0`), and Tavily web search, ready for containerization and deployment on AWS (ECS Fargate + ALB or AWS App Runner).
+CureGraph is a FastAPI service for medical information retrieval. It uses LangGraph to decide when to search a Chroma collection, look up current information with Tavily, or answer a general question directly. Cohere provides embeddings and text generation.
 
-## Architecture
+The API returns the answer alongside the route, execution steps, warnings, and available source excerpts. Use it for educational research. The safety gate can miss unsafe requests, and generated answers can contain errors.
 
-- **`app/main.py`** — FastAPI entrypoint with lifespan S3 sync, CORS, structured logging, request IDs, and `/graph` workflow viewer.
-- **`app/graph.py`** — LangGraph Adaptive RAG pipeline:
-  1. **Safety Gate** (`safety_gate` -> `safety_response` on unsafe personal diagnosis/medication/emergency prompts)
-  2. **Adaptive Router** (`vectorstore`, `web_search`, or `llm_fallback`)
-  3. **Retrieval & Document Grading** (`retrieve` -> `grade_documents`)
-  4. **Self-Correction** (query rewrite via `transform_query`, bounded fallback to `web_search`, or safe `insufficient_evidence` response)
-  5. **Generation & Grounding Checks** (`generate` -> `hallucination_grader` -> optional `answer_grader`)
-- **`app/vectorstore.py`** — ChromaDB manager supporting local persistence (`./chroma_db`), optional AWS S3 backup/sync (`S3_CHROMA_BUCKET`), EFS mounts, or remote Chroma HTTP server (`CHROMA_HOST`).
-- **`app/ingest.py`** — Document ingestion pipeline (`docling` when installed, with `httpx` + `BeautifulSoup` fallback) and tiktoken chunking.
+[Quick start](#quick-start) · [First query](#first-query) · [API](#api) · [Workflow](#workflow) · [Tests](#tests-and-optional-dependencies)
 
-## API Endpoints
+## Quick start
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/health` | Fast liveness check for AWS ALB / ECS / App Runner |
-| `GET` | `/ready` | Readiness check verifying API keys & ChromaDB collection |
-| `GET` | `/docs` | Interactive OpenAPI (Swagger) documentation |
-| `GET` | `/graph` | Interactive SVG viewer for the Adaptive RAG workflow |
-| `GET` | `/api/v1/stats` | Vectorstore collection count & storage mode |
-| `POST` | `/api/v1/query` | Execute Adaptive Medical RAG query |
-| `POST` | `/api/v1/query/stream` | Stream node-by-node graph execution via SSE |
-| `POST` | `/api/v1/ingest` | Ingest medical URLs or raw text into ChromaDB |
-
-## Local Development
-
-Requires **Python 3.12**:
+Use Python 3.12 and PowerShell from the repository root. The API runs independently of the notebooks.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-# Edit .env with your COHERE_API_KEY and TAVILY_API_KEY
-uvicorn app.main:app --reload --port 8000
+python -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-To also install heavy document parsing (`docling`), `ragas`, and `pytest`:
+Replace the placeholders in `.env` with your **COHERE_API_KEY** and **TAVILY_API_KEY**. Leave `API_KEY` blank for the local examples or set it to require client authentication. Keep credentials out of version control.
 
 ```powershell
-pip install -r requirements-ingest.txt
-pytest -v
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
-## Docker (Local Production Parity)
+Open [Swagger UI](http://127.0.0.1:8000/docs) to try requests or [the graph viewer](http://127.0.0.1:8000/graph) to explore the workflow.
+
+### Run with Docker instead
+
+Create and configure `.env` as above, then run `docker compose up --build`. [Compose](docker-compose.yml) exposes port 8000 and mounts `./chroma_db` at `/app/chroma_db` so indexed data survives container replacement.
+
+## First query
+
+In a second PowerShell window, check that the server can access Chroma.
 
 ```powershell
-docker compose up --build
+$base = 'http://127.0.0.1:8000'
+Invoke-RestMethod "$base/ready"
+$headers = @{}
+if ($env:API_KEY) { $headers['X-API-Key'] = $env:API_KEY }
 ```
 
-The container listens on port `8000` and mounts `./chroma_db` to `/app/chroma_db`.
+If you enabled authentication, set `$env:API_KEY` in the client shell before running the block. PowerShell does not load the server's `.env` automatically.
 
-## Deploying on AWS
-
-### Option 1: ECS Fargate + ALB + ECR + S3 + Secrets Manager (Terraform)
-
-1. Provision AWS infrastructure:
+A new collection can be ready and still contain zero documents. Add a short sample and check the count.
 
 ```powershell
-cd deploy/aws/terraform
-terraform init
-terraform apply `
-  -var="aws_region=us-east-1" `
-  -var="cohere_api_key=YOUR_COHERE_KEY" `
-  -var="tavily_api_key=YOUR_TAVILY_KEY" `
-  -var="backend_api_key=YOUR_OPTIONAL_API_KEY"
+$sample = @{
+    texts = @('The clinic glossary uses BP for blood pressure and HR for heart rate.')
+    source_label = 'demo-glossary'
+    sync_to_s3 = $false
+} | ConvertTo-Json
+Invoke-RestMethod "$base/api/v1/ingest" -Method Post -Headers $headers -ContentType 'application/json' -Body $sample
+Invoke-RestMethod "$base/api/v1/stats" -Headers $headers
 ```
 
-2. Build and push the Docker image to ECR and roll out the ECS service (from repo root):
+Ask a question and inspect the route and sources to see which evidence the graph used.
 
 ```powershell
-.\deploy\aws\deploy-ecr-ecs.ps1 -AwsRegion us-east-1
+$query = @{
+    question = 'What do BP and HR stand for in the clinic glossary?'
+    include_sources = $true
+} | ConvertTo-Json
+$result = Invoke-RestMethod "$base/api/v1/query" -Method Post -Headers $headers -ContentType 'application/json' -Body $query
+$result | Format-List answer, route, safety, warning, steps, retries, latency_ms
+$result.sources | Format-Table source, content_preview -Wrap
 ```
 
-(Or on Linux/macOS: `./deploy/aws/deploy-ecr-ecs.sh`)
+Routing is automatic. The graph may choose another path even after ingestion. Repeating the ingestion request adds more chunks.
 
-3. Access the public API at the `alb_dns_name` output from Terraform (`/health`, `/docs`, `/api/v1/query`).
+## API
 
-### Option 2: AWS App Runner
+When `API_KEY` is set, all `/api/v1/*` routes require `X-API-Key: <key>` or `Authorization: Bearer <key>`. Missing or invalid credentials return HTTP 401.
 
-- **Source-based**: Connect your GitHub repo in AWS App Runner using [`apprunner.yaml`](apprunner.yaml) and configure `COHERE_API_KEY` and `TAVILY_API_KEY` in the App Runner environment variables (or Secrets Manager).
-- **Container-based (recommended for pre-baked `chroma_db`)**: Push the Docker image built from [`Dockerfile`](Dockerfile) to Amazon ECR and deploy an App Runner service on port `8000` with health check `/health`.
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/health` | Reports process status, version, and environment. |
+| GET | `/ready` | Returns 503 if either provider key is absent or the Chroma count check fails. It does not validate credentials with providers. |
+| GET | `/docs` | Opens the interactive API reference. |
+| GET | `/graph` | Opens the workflow viewer. |
+| GET | `/api/v1/stats` | Reports collection name, document count, storage mode, and S3 bucket. |
+| POST | `/api/v1/ingest` | Accepts arrays of `urls`, `texts`, or both. Check `chunks_added` and `failed_urls` even on HTTP 200. |
+| POST | `/api/v1/query` | Accepts a `question` of 1–2,000 characters. Set `include_sources` to `false` to omit excerpts. |
+| POST | `/api/v1/query/stream` | Accepts the same query body and streams graph progress over Server-Sent Events. |
 
-### Option 3: GitHub Actions CI/CD
+Streaming clients receive a `step` event per node, followed by `complete` with the full query response or `error` with a `detail` field. The answer arrives in the final payload. See [request and response models](app/schemas.py) and [route handlers](app/api/routes.py).
 
-[`.github/workflows/deploy-aws.yml`](.github/workflows/deploy-aws.yml) runs `pytest` on every push/PR and deploys to ECR + ECS on pushes to `main` when `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` repository secrets are configured.
+## Workflow
+
+1. **Screen the question.** The safety gate can redirect requests for personal diagnosis, medication advice, or emergency help to a safety response.
+2. **Choose a route.** The router selects Chroma retrieval, Tavily web search, or direct generation for general non-medical questions.
+3. **Evaluate evidence.** The graph grades retrieved documents and can rewrite the question, retry retrieval, switch to web search, or report insufficient evidence.
+4. **Check the answer.** The graph checks generated answers against the evidence and can optionally grade whether the answer addresses the question. Inspect `resolved_question` for rewrites and `warning` for caveats.
+
+[View the workflow diagram](mediguru_adaptive_rag_graph.svg) · [Read the graph implementation](app/graph.py)
+
+## Configuration and storage
+
+See [.env.example](.env.example) for configuration and [app/config.py](app/config.py) for defaults. Restart the server after editing settings.
+
+| Setting | Default or effect |
+| --- | --- |
+| `COHERE_MODEL`, `COHERE_EMBEDDING_MODEL` | `command-r-plus-08-2024` and `embed-english-v3.0` |
+| `CHROMA_PERSIST_DIR`, `CHROMA_COLLECTION_NAME` | Local directory `./chroma_db` and collection `medical_files` |
+| `CHROMA_HOST`, `CHROMA_PORT`, `CHROMA_SSL` | Setting a host selects remote Chroma and bypasses local S3 sync. |
+| `S3_CHROMA_BUCKET`, `S3_CHROMA_PREFIX` | With a bucket configured, the app attempts a startup download and uploads after ingestion unless `sync_to_s3` is false. |
+| `RETRIEVER_K`, `TAVILY_MAX_RESULTS` | Both default to 5 results. |
+| `MAX_RETRIES`, `GRAPH_RECURSION_LIMIT` | Defaults are 2 retries and a graph recursion limit of 15. |
+| `USE_FINAL_ANSWER_GRADER` | Defaults to `false`. |
+
+Questions and document content may be sent to external providers. Use synthetic or public data for experiments and keep patient identifiers out of requests.
+
+## Tests and optional dependencies
+
+Run the API and graph tests from the activated virtual environment after installing the base requirements.
+
+```powershell
+python -m pip install pytest
+python -m pytest -v
+```
+
+For Docling parsing and Ragas evaluation tools, install `python -m pip install -r requirements-ingest.txt`. The [ingestion pipeline](app/ingest.py) also supports HTML extraction with HTTPX and Beautiful Soup.

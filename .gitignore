@@ -30,3 +30,22 @@ chroma_db/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local checkout and tooling
+/CureGraph/
+/.agents/
+
+# Test reports and runtime logs
+.coverage
+.coverage.*
+htmlcov/
+*.log
+
+# Terraform working files, state and local inputs
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+.terraform.tfstate.lock.info
