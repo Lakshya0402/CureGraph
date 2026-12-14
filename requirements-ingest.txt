@@ -1,0 +1,6 @@
+-r requirements.txt
+docling
+langchain-community
+langchain-openai
+ragas>=0.3.9,<0.4.0
+pytest>=8.0.0

@@ -1,0 +1,26 @@
+# Environments & secrets
+.env
+.env.*
+!.env.example
+langchain_env/
+.venv/
+venv/
+env/
+
+# Git & IDE
+.git/
+.github/
+.vscode/
+.idea/
+.agents/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Notebooks & duplicated experimental directory
+*.ipynb
+CureGraph/
+deploy/
+tests/
